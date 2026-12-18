@@ -21,8 +21,11 @@ turn_end). Сделать это ТРИГГЕРОМ старта следующ�
 - [x] 1.2 Глобальная очередь: src/freehand/fifo.py (GlobalFIFO + GLOBAL_FIFO), wired в control.py.
 - [x] 1.3 send() (не submit!): слот занят -> globally_queued, worker не заводится.
 - [x] 1.4 Завершение -> dequeue (begin_queued_turn).
-- [ ] 1.5 Крайние случаи: interrupt/stopping; много ожидающих; перекрёсток с per-chat steer/queue.
-- [ ] 1.6 UI: «в очереди, позиция N» (событие globally_queued эмитится; отрисовки в app.js нет).
+- [x] 1.5 Крайние случаи: чат в очереди один раз (дедуп), его сообщения накапливаются и
+       разгружаются ЦОЛИКОМ до уступки слота следующему (правило 1.5.3); interrupt
+       освобождает слот (work finally); много ожидающих — FIFO-список. Проверено.
+- [x] 1.6 UI: «в очереди, позиция N» — событие globally_queued (+position) обрабатывается
+       в app.js: тост и метка «queue N» на узле очереди; стиль .qpos в app.css.
 - [x] 1.7 Тест: experiments/fifo_state_test.sh (порт 5647): A работает, B ждёт, по завершении A B стартует. ПОДТВЕРЖДЕНО.
 - [x] CLI: --global_queue (вкл/выкл), --parallel-chats N (ёмкость, default 1).
 

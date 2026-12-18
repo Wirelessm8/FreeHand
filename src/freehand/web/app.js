@@ -1799,6 +1799,20 @@ function showEvent(ev) {
     case "unqueued":
       if (ev.state) setState(ev.state); else removeWaiting(ev);
       break;
+    case "globally_queued": {                       // no free slot: the chat waits in the global queue
+      if (!view.replaying) {
+        setState(ev.state);
+        const pos = Number(ev.position) || 0;
+        const note = view.waiting[view.waiting.length - 1];
+        if (note) {
+          note.dataset.global_position = String(pos);
+          const sum = note.querySelector("summary");
+          if (sum && !sum.querySelector(".qpos")) sum.append(el("span", "qpos", "queue " + pos));
+        }
+        toast(`Waiting in the global queue, position ${pos}`);
+      }
+      break;
+    }
     case "shared":
       closeBlocks();
       endGroup();
