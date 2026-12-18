@@ -625,7 +625,8 @@ class Controller:
         threading.Thread(target=read, name="freehand-tail", daemon=True).start()
 
     # ---- turns ---------------------------------------------------------------------------------------------------- #
-    def begin_queued_turn(self, text: str, images: list[tuple[str, bytes]]) -> None:
+    def begin_queued_turn(self, text: str, images: list[tuple[str, bytes]],
+                          extra: list | None = None) -> None:
         """Start a turn the global FIFO has already granted a slot for.
 
         Mirrors the start half of send() without re-checking the FIFO, so a chat
@@ -633,6 +634,10 @@ class Controller:
         with self.lock:
             if self.busy or self.closed:
                 return
+            for t, imgs in (extra or []):
+                self.deferred.append((t, list(imgs or [])))
+                self.queued.append(t)
+                self.waiting.append({"id": uuid.uuid4().hex, "text": t, "mode": "queue", "images": []})
             self.invalidate_suggestion()
             self.agent.reset_cancel()
             self.stopping = False
@@ -674,7 +679,8 @@ class Controller:
                 raise ControlError(problem)
         # Глобальный FIFO: слот свободен -> начинаем ход; нет -> чат ждёт в очереди.
         if not GLOBAL_FIFO.request(self, text, images):
-            self.emit({"type": "globally_queued", "state": self.state(), **GLOBAL_FIFO.state()})
+            self.emit({"type": "globally_queued", "state": self.state(),
+                       "position": GLOBAL_FIFO.position(self), **GLOBAL_FIFO.state()})
             return "queued"
         self.begin_queued_turn(text, images)
         return "started"
@@ -778,9 +784,9 @@ class Controller:
             # Глобальный FIFO: ход завершился — освободить слот и запустить следующий чат.
             nxt = GLOBAL_FIFO.complete()
             if nxt is not None:
-                controller, text, images = nxt
+                controller, msgs = nxt
                 try:
-                    controller.begin_queued_turn(text, images)
+                    controller.begin_queued_turn(msgs[0][0], msgs[0][1], extra=msgs[1:])
                 except Exception:
                     pass
 
