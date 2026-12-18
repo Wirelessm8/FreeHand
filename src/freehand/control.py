@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import Any, Callable, NamedTuple
 
 from freehand import attachments, export, hooks, inputs, session, ui
+from freehand.fifo import GLOBAL_FIFO
 from freehand.runtime import imagefiles
 from freehand.runtime.agent import Agent, Cancelled, SessionBusy, image_part
 from freehand.snapshots import SnapshotError, Snapshots
@@ -624,6 +625,24 @@ class Controller:
         threading.Thread(target=read, name="freehand-tail", daemon=True).start()
 
     # ---- turns ---------------------------------------------------------------------------------------------------- #
+    def begin_queued_turn(self, text: str, images: list[tuple[str, bytes]]) -> None:
+        """Start a turn the global FIFO has already granted a slot for.
+
+        Mirrors the start half of send() without re-checking the FIFO, so a chat
+        dequeued by GlobalFIFO.complete() runs exactly like one started directly."""
+        with self.lock:
+            if self.busy or self.closed:
+                return
+            self.invalidate_suggestion()
+            self.agent.reset_cancel()
+            self.stopping = False
+            self.busy = True
+            self.asked_at = time.time()
+        self.emit({"type": "user", "text": text, "images": len(images or []), "n": len(self.asked())})
+        self.worker = threading.Thread(target=self.work, args=(text, list(images or [])),
+                                       name="freehand-turn", daemon=True)
+        self.worker.start()
+
     def send(self, text: str, images: list[tuple[str, bytes]] | None = None, mode: str = "steer") -> str:
         """Start a turn, steer the running one, or defer a separate turn until it finishes.
         Returns "started" or "queued". Raises ControlError when there is nothing to sign a request with."""
@@ -653,14 +672,11 @@ class Controller:
             problem = session.credentials_problem(self.agent.cfg)
             if problem:
                 raise ControlError(problem)
-            self.invalidate_suggestion()
-            self.agent.reset_cancel()
-            self.stopping = False
-            self.busy = True
-            self.asked_at = time.time()
-        self.emit({"type": "user", "text": text, "images": len(images or []), "n": len(self.asked())})
-        self.worker = threading.Thread(target=self.work, args=(text, images or []), name="freehand-turn", daemon=True)
-        self.worker.start()
+        # Глобальный FIFO: слот свободен -> начинаем ход; нет -> чат ждёт в очереди.
+        if not GLOBAL_FIFO.request(self, text, images):
+            self.emit({"type": "globally_queued", "state": self.state(), **GLOBAL_FIFO.state()})
+            return "queued"
+        self.begin_queued_turn(text, images)
         return "started"
 
     def forget_waiting(self, text: str, mode: str, latest: bool = False) -> dict[str, Any] | None:
@@ -759,6 +775,14 @@ class Controller:
                 if stopped is not None:
                     self.emit({**stopped, "state": state})
                 self.emit({"type": "idle", "state": state, **({"problem": problem} if problem else {})})
+            # Глобальный FIFO: ход завершился — освободить слот и запустить следующий чат.
+            nxt = GLOBAL_FIFO.complete()
+            if nxt is not None:
+                controller, text, images = nxt
+                try:
+                    controller.begin_queued_turn(text, images)
+                except Exception:
+                    pass
 
     def apply_pending(self) -> str | None:
         """The model or effort chosen while the turn ran, set now that it is over (what could not be, said)."""
