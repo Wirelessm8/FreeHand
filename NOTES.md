@@ -14,7 +14,7 @@
 - uv sync --extra dev -> .venv (pytest, pyflakes)
 - импорт ок: freehand.__version__==0.1.5 (src/freehand/)
 - pyflakes чистый; git identity Wireless/wirelessm8@mail.ru
-- origin=microsoft/FreeHand (read-only); свой GitHub-форк не делали
+- origin=Wirelessm8/FreeHand (наш форк, пушим сюда); upstream=microsoft/FreeHand
 
 ## Команды (из каталога форка)
 - Линт:  uv run pyflakes src tests .github/scripts
@@ -50,6 +50,6 @@ llama-server -np 1 -> один слот инференса; модельные �
 
 ## Следующие шаги
 - [ ] Ветка от HEAD (0.1.5) или от v0.1.3?
-- [ ] (опц.) GitHub-форк Wirelessm8/FreeHand + remote для push
+- [x] GitHub-форк Wirelessm8/FreeHand создан; origin указывает на него
 - [ ] feature-branch под FIFO (напр. fifo-queue)
 - [ ] Прототип глобальной очереди в Hub + гейт в submit
