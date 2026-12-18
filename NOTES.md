@@ -97,3 +97,14 @@ llama-server -np 1 -> один слот инференса; модельные �
   (в freehand тело JSON, но для form-эндпоинтов важно)
 - bytes-литералы в Python не содержат кириллицу -> HTML через str.encode("utf-8")
 - pkill -f <имя> зацепляет собственный шелл, если имя есть в команде -> убивать по PID
+
+## Глобальная FIFO — реализация (ветка fifo-queue)
+- src/freehand/fifo.py: GlobalFIFO (enabled/capacity; request/complete/state) + GLOBAL_FIFO singleton.
+- control.py: send() — гейт через GLOBAL_FIFO.request (иначе событие globally_queued);
+  work() finally — GLOBAL_FIFO.complete() -> begin_queued_turn следующего;
+  begin_queued_turn — старт отложенного хода (зеркало первой половины send()).
+- cli.py: --global_queue (вкл/выкл, default off), --parallel-chats N (ёмкость, default 1);
+  --parallel-chats добавлен в VALUE_OPTIONS (иначе first_message резал значение как задачу).
+- Тест: experiments/fifo_state_test.sh (порт 5647) — опрос state.busy: A работает ~4с, B ждёт,
+  по завершении A B стартует, затем сам завершается. FIFO подтверждён.
+- Лимит параллельных ходов = --parallel-chats (сейчас 1, соответствует llama -np 1).

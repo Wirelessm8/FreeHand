@@ -54,7 +54,11 @@ class H(BaseHTTPRequestHandler):
         model = body.get("model") or MODEL
         stream = bool(body.get("stream", True))
         inc_usage = bool((body.get("stream_options") or {}).get("include_usage"))
-        log(f"POST /v1/chat/completions model={model} stream={stream} msgs={len(body.get('messages') or [])} delay={DELAY}")
+        um = ""
+        for m in reversed(body.get("messages") or []):
+            if isinstance(m, dict) and m.get("role") == "user" and isinstance(m.get("content"), str):
+                um = m["content"][:30]; break
+        log(f"POST /v1/chat/completions model={model} stream={stream} msgs={len(body.get('messages') or [])} user={um!r} delay={DELAY}")
         if DELAY:
             time.sleep(DELAY)
         if not stream:
