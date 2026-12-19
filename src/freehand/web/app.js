@@ -3101,15 +3101,15 @@ function sessionRow(s, meta) {
   } else if (qstate === "queued") {
     dot = el("span", "dot queued");
     dot.title = "waiting in the global queue";
-  } else if (!drafted) {
+  } else if (unread) {                                // finished and not read yet: green; read -> no dot
     dot = el("span", "dot idle");
-    dot.title = unread ? "finished since you last looked" : "ready";
+    dot.title = "finished since you last looked";
   }
   if (dot) {
     dot.setAttribute("role", "img");
     dot.setAttribute("aria-label", dot.title);
     row.append(dot);
-  } else {                                            // a draft: in the dot's place, the dots say more and win
+  } else if (drafted) {                               // a draft: a pen in the dot's place
     const pen = icon("pencil");
     pen.classList.add("draft");
     pen.setAttribute("role", "img");
