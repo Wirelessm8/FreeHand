@@ -70,6 +70,11 @@ class GlobalFIFO:
                     return i + 1
             return 0
 
+    def queued_controllers(self) -> list:
+        """The controllers waiting for a slot, in arrival order (a copy)."""
+        with self._lock:
+            return list(self._pending)
+
     def state(self) -> dict:
         with self._lock:
             return {"running": self._running, "capacity": self.capacity, "waiting": len(self._pending),

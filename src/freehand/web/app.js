@@ -3091,15 +3091,25 @@ function sessionRow(s, meta) {
   if (s.id === view.session) row.setAttribute("aria-current", "page");
   row.classList.toggle("unread", unread);
   row.tabIndex = 0;
-  if (s.busy || unread) {
-    const dot = el("span", "dot " + (s.busy ? "working" : "unread"));
+  const qstate = s.qstate || (s.busy ? "busy" : "idle");
+  let dot = null;
+  if (qstate === "busy") {
+    dot = el("span", "dot working");
+    dot.title = "working";
     // the sidebar is drawn again every few seconds: the flow keeps its phase from the clock, so it never jumps
-    if (s.busy) dot.style.animationDelay = `-${(Date.now() % 5200) / 1000}s`;
-    dot.title = s.busy ? "working" : "finished since you last looked";
+    dot.style.animationDelay = `-${(Date.now() % 5200) / 1000}s`;
+  } else if (qstate === "queued") {
+    dot = el("span", "dot queued");
+    dot.title = "waiting in the global queue";
+  } else if (!drafted) {
+    dot = el("span", "dot idle");
+    dot.title = unread ? "finished since you last looked" : "ready";
+  }
+  if (dot) {
     dot.setAttribute("role", "img");
     dot.setAttribute("aria-label", dot.title);
     row.append(dot);
-  } else if (drafted) {                              // in the dot's place: the dots say more, and win
+  } else {                                            // a draft: in the dot's place, the dots say more and win
     const pen = icon("pencil");
     pen.classList.add("draft");
     pen.setAttribute("role", "img");

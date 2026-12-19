@@ -880,10 +880,12 @@ dialog.rewind-dialog { width: min(580px, calc(100vw - 32px)); padding: 22px 24px
 #sessions .row .dot { position: absolute; left: 8px; top: 50%; width: 9px; height: 9px; margin-top: -4.5px;
                       border-radius: 50%; }
 #sessions > .row .dot { position: static; flex: none; align-self: center; margin-top: 0; }
-/* several of the logo's colours at once, flowing through the dot */
-#sessions .dot.working { background: linear-gradient(135deg, #ffc42e, #ff8a2a, #ff4a4a, #ff4d8d, #d43dd0, #7a4dff,
-                                                     #3a78ff, #22c3f3);
-                         background-size: 200% 200%; animation: flow 2.6s ease-in-out infinite alternate; }
+/* the chat's state at a glance: red while it works, amber while it waits in the global queue,
+   green when it is ready or finished */
+#sessions .dot.working { background: var(--red); animation: dotpulse 1.5s ease-in-out infinite; }
+@keyframes dotpulse { 0%, 100% { opacity: 1; } 50% { opacity: .5; } }
+#sessions .dot.queued { background: var(--amber); }
+#sessions .dot.idle { background: var(--ok); }
 #sessions .dot.unread { background: var(--ok); }
 /* something left in its input: a pen where the dot would be */
 #sessions .row > .i.draft { position: absolute; left: 6px; top: 50%; width: 12px; height: 12px; margin-top: -6px;

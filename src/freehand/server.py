@@ -38,6 +38,7 @@ from typing import Any
 from freehand import (__version__, attachments, connections, export, mcp, modelicons, session, ui, usercommands,
                       workbench)
 from freehand.control import IMAGES_MAX, ControlError, Controller, history
+from freehand.fifo import GLOBAL_FIFO
 from freehand.html_preview import HTML_FILES, HTMLPreviews
 from freehand.runtime import auth, providers
 from freehand.runtime.agent import plan_signs
@@ -321,6 +322,18 @@ class Hub:
             s = session.info(c.dir)
             if s:
                 found.append({**s, "asked": c.asked_at or s["asked"]})
+        # a chat waiting in the global queue has its first message held by the FIFO: no turn has started and
+        # no message is recorded yet, so all_sessions() leaves it out. Show it anyway, so the queue is visible.
+        have = {s["id"] for s in found}
+        for c in GLOBAL_FIFO.queued_controllers():
+            if getattr(c, "closed", False):
+                continue
+            s = session.info(c.dir)
+            sid = s.get("id") if s else None
+            if not sid or sid in have:
+                continue
+            found.append(s)
+            have.add(sid)
         found.sort(key=lambda s: s["asked"], reverse=True)
         return found
 
@@ -364,10 +377,13 @@ class Hub:
         """A session as the sidebar lists it."""
         c = self.controllers.get(s["id"])
         folder = session.project_path(s)
+        busy = bool(c and (c.busy or c.elsewhere))
+        pos = GLOBAL_FIFO.position(c) if c else 0
+        qstate = "busy" if busy else ("queued" if pos > 0 else "idle")
         return {"id": s["id"], "title": s.get("title") or "", "updated": s["updated"], "asked": s["asked"],
                 "project": Path(folder).name if folder else "No project",
                 "branch": (s.get("worktree") or {}).get("branch") or "",
-                "calls": s.get("turns", 0), "busy": bool(c and (c.busy or c.elsewhere)),
+                "calls": s.get("turns", 0), "busy": busy, "qstate": qstate,
                 "pinned": bool(s.get("pinned")), "archived": bool(s.get("archived"))}
 
     def flag(self, sid: str, name: str, on: bool) -> None:
