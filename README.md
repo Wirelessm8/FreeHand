@@ -17,6 +17,20 @@
 
 # Freehand
 
+> ⚠️ **This is a fork.** A Freehand build meant for exposing the agent over a
+> **reverse proxy** to a **trusted local network / LAN** (a "trusted circle"):
+>
+> - adds a **global FIFO queue** — chats run one at a time, the rest wait their turn;
+> - session-cookie login with **brute-force (shadow-ban) protection**;
+> - the web UI works under a proxy **sub-path** (`FREEHAND_BASE_PATH`).
+>
+> The agent runs as a **single OS user** everywhere, so per-user privilege isolation is
+> intentionally **out of scope** — this variant is for a trusted circle, not untrusted users.
+>
+> _Это форк: версия для прокси-доступа наружу в доверенной локальной сети. Один пользователь
+> агента везде, поэтому изоляция привилегий между пользователями намеренно не реализована._
+
+
 <!-- agentopt-series-line:start -->
 > 🧭 **Freehand is part of the AgentOpt series**, which covers each part of an agent system: [SkillLens](https://microsoft.github.io/SkillLens/) · [SkillOpt](https://microsoft.github.io/SkillOpt/) · [Resource2Skill](https://microsoft.github.io/Resource2Skill/) · [EnvOpt](https://microsoft.github.io/EnvOpt/) · [EvalOpt](https://microsoft.github.io/EvalOpt/) · **Freehand**. See the [AgentOpt series page](https://microsoft.github.io/SkillOpt/agentopt/).
 <!-- agentopt-series-line:end -->
