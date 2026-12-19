@@ -68,6 +68,10 @@ TICKET_ROUTES = frozenset({"images", "queued-images", "file", "pdf", "events"})
 BODY_MAX = 64_000_000          # a message may carry a few images
 IMAGE_MAX = attachments.OUTPUT_MAX       # prepared attachments and local file previews
 FILES_MAX = 20000              # files looked through for an @ mention
+# За реверс-прокси, который сам решает, кому доступ (например nginx + Basic Auth), токен при каждом
+# старте и проверки Host/Origin заблокировали бы каждый проксированный запрос. FREEHAND_OPEN=1 их выключает;
+# по умолчанию (переменная не задана) токен и проверки хоста остаются ровно как раньше.
+OPEN_MODE = os.environ.get("FREEHAND_OPEN", "").strip().lower() in ("1", "true", "yes", "on")
 # what the page may change in config.json, and the values each takes (None: back to the default)
 MAX_LISTED = 60                                   # projects in the sidebar, and sessions sent for each, at first
 PICTURE = re.compile(r"\d{4}\.(png|jpg|gif|webp)")    # an image kept with a session (export.store_image)
@@ -801,9 +805,16 @@ class Handler(BaseHTTPRequestHandler):
 
     def own_host(self) -> bool:
         """The Host header must be this server's own, before any static file is served too (DNS rebinding)."""
+        if OPEN_MODE:
+            return True                          # прокси спереди само решает, кому можно
         return f"http://{self.headers.get('Host', '')}" in self.own_origin()
 
     def allowed(self, changing: bool, query: dict[str, str] | None = None, path: str = "") -> bool:
+        if OPEN_MODE:
+            # доступ уже решил прокси; оставляем только проверку JSON-тела, чтобы форма с чужой страницы не сработала
+            if changing and (self.headers.get("Content-Type") or "").split(";")[0].strip() != "application/json":
+                return False
+            return True
         if not self.own_host():
             return False
         origin = self.headers.get("Origin")
