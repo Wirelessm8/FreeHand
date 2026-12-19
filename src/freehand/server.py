@@ -72,6 +72,16 @@ FILES_MAX = 20000              # files looked through for an @ mention
 # старте и проверки Host/Origin заблокировали бы каждый проксированный запрос. FREEHAND_OPEN=1 их выключает;
 # по умолчанию (переменная не задана) токен и проверки хоста остаются ровно как раньше.
 OPEN_MODE = os.environ.get("FREEHAND_OPEN", "").strip().lower() in ("1", "true", "yes", "on")
+FREEHAND_BASE_PATH = os.environ.get("FREEHAND_BASE_PATH", "").rstrip("/")  # путь, на котором сервер стоит за reverse-proxy
+
+
+def _prefix_assets(html: bytes, base: str) -> bytes:
+    """Абсолютные пути ассетов (/app.js, /app.css …) получают префикс base, чтобы страница
+    работала за reverse-proxy, стоящим на пути base. Относительные пути не трогаются."""
+    if not base:
+        return html
+    text = html.decode("utf-8", "replace")
+    return re.sub(r'(src|href)="/', lambda m: m.group(1) + '="' + base + "/", text).encode("utf-8")
 # what the page may change in config.json, and the values each takes (None: back to the default)
 MAX_LISTED = 60                                   # projects in the sidebar, and sessions sent for each, at first
 PICTURE = re.compile(r"\d{4}\.(png|jpg|gif|webp)")    # an image kept with a session (export.store_image)
@@ -895,6 +905,8 @@ class Handler(BaseHTTPRequestHandler):
             data, kind = STATIC[url.path]
             if url.path == "/":
                 data = themed(data)
+                if FREEHAND_BASE_PATH:
+                    data = _prefix_assets(data, FREEHAND_BASE_PATH)
             self.reply(200, data, kind, {
                 "Content-Security-Policy": "default-src 'self'; img-src 'self' data: blob: "
                                            # site icons of web links in replies (md.js `webIcon`)
