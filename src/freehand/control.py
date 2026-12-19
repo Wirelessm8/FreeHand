@@ -634,6 +634,10 @@ class Controller:
         with self.lock:
             if self.busy or self.closed:
                 return
+            # чат ждал в глобальной очереди и его сообщения начинаются сейчас; убираем копии,
+            # добавленные пока он стоял в очереди, чтобы каждое сообщение записалось один раз
+            self.queued.clear()
+            self.waiting.clear()
             for t, imgs in (extra or []):
                 self.deferred.append((t, list(imgs or [])))
                 self.queued.append(t)
@@ -679,6 +683,11 @@ class Controller:
                 raise ControlError(problem)
         # Глобальный FIFO: слот свободен -> начинаем ход; нет -> чат ждёт в очереди.
         if not GLOBAL_FIFO.request(self, text, images):
+            # пока чат ждёт слота, кладём сообщение в его собственную очередь — так оно видно в чате
+            # сразу, а не появляется только когда чат станет активным
+            with self.lock:
+                self.queued.append(text)
+                self.waiting.append({"id": uuid.uuid4().hex, "text": text, "mode": mode, "images": []})
             self.emit({"type": "globally_queued", "state": self.state(),
                        "position": GLOBAL_FIFO.position(self), **GLOBAL_FIFO.state()})
             return "queued"
