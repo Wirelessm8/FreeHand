@@ -82,6 +82,15 @@ def _prefix_assets(html: bytes, base: str) -> bytes:
         return html
     text = html.decode("utf-8", "replace")
     return re.sub(r'(src|href)="/', lambda m: m.group(1) + '="' + base + "/", text).encode("utf-8")
+
+def _prefix_js_assets(text: str, base: str) -> str:
+    """Абсолютные ссылки на ассеты внутри JS/CSS ("/splash.svg" …) получают префикс base,
+    чтобы работали за reverse-proxy на пути base. Пути /api/… и относительные пути не трогаются."""
+    if not base:
+        return text
+    return re.sub(r'"/(?!api/)([\w./%-]+\.(?:svg|css|js|png|jpg|jpeg|gif|webp|ico|woff2?|ttf))"',
+                  lambda m: '"' + base + "/" + m.group(1) + '"', text)
+
 # what the page may change in config.json, and the values each takes (None: back to the default)
 MAX_LISTED = 60                                   # projects in the sidebar, and sessions sent for each, at first
 PICTURE = re.compile(r"\d{4}\.(png|jpg|gif|webp)")    # an image kept with a session (export.store_image)
@@ -907,6 +916,8 @@ class Handler(BaseHTTPRequestHandler):
                 data = themed(data)
                 if FREEHAND_BASE_PATH:
                     data = _prefix_assets(data, FREEHAND_BASE_PATH)
+            elif FREEHAND_BASE_PATH and ("javascript" in kind or "css" in kind):
+                data = _prefix_js_assets(data.decode("utf-8", "replace"), FREEHAND_BASE_PATH).encode("utf-8")
             self.reply(200, data, kind, {
                 "Content-Security-Policy": "default-src 'self'; img-src 'self' data: blob: "
                                            # site icons of web links in replies (md.js `webIcon`)
