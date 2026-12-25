@@ -40,6 +40,10 @@ from freehand import __version__
 from freehand.runtime import auth, pylaunch
 
 PROTOCOL = "2025-06-18"
+# NixOS: OpenSSL's default cert paths are empty, so urllib cannot verify HTTPS out of the box.
+# Point at the system bundle unless SSL_CERT_FILE is already set.
+if not os.environ.get("SSL_CERT_FILE") and os.path.exists("/etc/ssl/certs/ca-certificates.crt"):
+    os.environ["SSL_CERT_FILE"] = "/etc/ssl/certs/ca-certificates.crt"
 TIMEOUT_S = 120.0
 DAEMON_IDLE_S = 300.0
 _SAFE_EXT = re.compile(r"^[a-z0-9]{1,10}$")
